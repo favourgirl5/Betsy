@@ -26,4 +26,3 @@ if __name__ == "__main__":
     for key, rows in data.items():
         print(f"{key}: {len(rows)} rows")
 
-    print("First price row:", data["price_list"][0])

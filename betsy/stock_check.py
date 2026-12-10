@@ -3,6 +3,9 @@
 days left = stock / average daily sales.
 A title needs reordering when it runs out before a delivery could arrive,
 unless it is already on an open order (a purchase order without a goods receipt).
+
+Reorder point = slowest supplier's delivery days + buffer, so slower (cheaper) suppliers stay an option.
+Urgent = stock runs out before even the fastest supplier could deliver.
 """
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -11,7 +14,6 @@ from gateway import get_data
 
 SIMULATION_DATE = date(2026, 11, 27)   # "today" in the simulation
 SALES_WINDOW_DAYS = 14                 # average sales over the last 14 days
-LEAD_TIME_DAYS = 3                     # placeholder until price lists are loaded
 SAFETY_BUFFER_DAYS = 2                 # extra days in case a delivery is late
 
 
@@ -38,23 +40,44 @@ def open_order_isbns(po_lines, receipts):
     return {line["item_code"] for line in po_lines if line["purchase_orderno"] not in received_pos}
 
 
-def check_stock(books, sales, open_isbns, today=SIMULATION_DATE):
-    """Return one result per title: stock, sales speed, days left, on order, reorder yes/no."""
-    reorder_point = LEAD_TIME_DAYS + SAFETY_BUFFER_DAYS
+def delivery_days_per_supplier(price_list, isbn, today):
+    """Delivery days per supplier for one title, from each supplier's latest price list."""
+    latest = {}
+    for row in price_list:
+        if row["field_2"] != isbn:
+            continue
+        valid_from = to_local_date(row["field_5"])
+        if valid_from > today:
+            continue
+        supplier = row["field_1"]
+        if supplier not in latest or valid_from > latest[supplier][0]:
+            latest[supplier] = (valid_from, int(row["field_4"]))
+    return {supplier: days for supplier, (_, days) in latest.items()}
+
+
+def check_stock(books, sales, open_isbns, price_list, today=SIMULATION_DATE):
+    """Return one result per title: stock, sales speed, days left, reorder yes/no, urgent yes/no."""
     results = []
     for book in books:
         avg = average_daily_sales(sales, book["isbn"], today)
         stock = book["stock_qty"]
         days_left = stock / avg if avg > 0 else None   # None = no recent sales
         on_order = book["isbn"] in open_isbns
+        delivery = delivery_days_per_supplier(price_list, book["isbn"], today)
+        slowest = max(delivery.values(), default=0)
+        fastest = min(delivery.values(), default=0)
+        reorder_point = slowest + SAFETY_BUFFER_DAYS
+        needs_reorder = days_left is not None and days_left <= reorder_point and not on_order
         results.append({
             "title": book.get("title", book.get("Title")),
             "isbn": book["isbn"],
             "stock": stock,
             "avg_daily_sales": round(avg, 2),
             "days_left": round(days_left, 1) if days_left is not None else None,
+            "reorder_point": reorder_point,
             "on_order": on_order,
-            "needs_reorder": days_left is not None and days_left <= reorder_point and not on_order,
+            "needs_reorder": needs_reorder,
+            "urgent": needs_reorder and days_left < fastest,
         })
     return results
 
@@ -62,13 +85,14 @@ def check_stock(books, sales, open_isbns, today=SIMULATION_DATE):
 if __name__ == "__main__":
     data = get_data()
     open_isbns = open_order_isbns(data["po_lines"], data["receipts"])
-    results = check_stock(data["books"], data["sales"], open_isbns)
+    results = check_stock(data["books"], data["sales"], open_isbns, data["price_list"])
     results.sort(key=lambda r: r["days_left"] if r["days_left"] is not None else 999)
 
-    print(f"Stock check for {SIMULATION_DATE} (reorder when days left <= "
-          f"{LEAD_TIME_DAYS + SAFETY_BUFFER_DAYS})\n")
+    print(f"Stock check for {SIMULATION_DATE}\n")
     for r in results:
         days = r["days_left"] if r["days_left"] is not None else "no sales"
-        flag = "REORDER" if r["needs_reorder"] else ("ON ORDER" if r["on_order"] else "")
+        flag = ("URGENT" if r["urgent"] else "REORDER" if r["needs_reorder"]
+                else "ON ORDER" if r["on_order"] else "")
         print(f"{r['title'][:35]:<36} stock {r['stock']:>4.0f}  "
-              f"sells {r['avg_daily_sales']:>4}/day  days left {days!s:>8}  {flag}")
+              f"sells {r['avg_daily_sales']:>4}/day  days left {days!s:>8}  "
+              f"reorder at {r['reorder_point']:>2}  {flag}")
