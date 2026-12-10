@@ -20,9 +20,19 @@ def get_data():
     response.raise_for_status()  # stop with a clear error if the flow failed
     return response.json()
 
+def create_po(po):
+    """Send one draft purchase order to the Create PO flow, which saves it in SharePoint."""
+    if not CREATEPO_URL:
+        raise RuntimeError("BETSY_CREATEPO_URL is missing in .env")
+
+    response = requests.post(CREATEPO_URL, json=po, timeout=TIMEOUT_SECONDS)
+    response.raise_for_status()
+    return response.text
+
 
 if __name__ == "__main__":
     data = get_data()
     for key, rows in data.items():
         print(f"{key}: {len(rows)} rows")
 
+CREATEPO_URL = os.getenv("BETSY_CREATEPO_URL")
