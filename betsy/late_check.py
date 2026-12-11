@@ -3,26 +3,32 @@
 1. Find sent purchase orders past their delivery date without a goods receipt.
 2. Check the stock left for the titles on that order.
 3. Enough stock to wait  -> Betsy waits quietly (no alert).
-   Stock runs out soon   -> Betsy alerts the manager with a reason.
+   Stock runs out soon   -> Betsy alerts the manager with a reason and suggests
+                            the next best supplier (the manager decides: wait or switch).
+4. Betsy alerts only once per late order while the message is still "new".
 
 "Runs out soon" = stock lasts no longer than the fastest other supplier needs + buffer,
 so there is still time to order elsewhere if the manager decides to.
 
-Usage:  python betsy/late_check.py              (uses the simulation date)
-        python betsy/late_check.py 2026-12-02   (pretend it is another day)
+Usage:  python betsy/late_check.py                       (dry run, simulation date)
+        python betsy/late_check.py 2026-12-02            (dry run, another day)
+        python betsy/late_check.py 2026-12-02 --send     (save alerts in betsy_messages)
 """
 import sys
 from datetime import date
 
-from gateway import get_data
+from gateway import create_message, get_data
 from llm import ask
 from stock_check import (SAFETY_BUFFER_DAYS, SIMULATION_DATE, check_stock,
                          delivery_days_per_supplier, open_order_isbns, to_local_date)
+from supplier_choice import choose_supplier
+from supplier_options import supplier_options
 
 ALERT_PROMPT = """You are Betsy, the purchasing assistant of Readers Haven, a small online bookstore.
-A delivery is late and stock is running low. Write a short alert for the manager (max 3 sentences):
-what is late, how long the stock will last, and what the options are
-(wait for the order, cancel and order elsewhere). Be factual. Write the alert text only."""
+A delivery is late and stock is running low. Write a short alert for the manager (max 4 sentences):
+what is late, how long the stock will last, which other supplier you suggest and why,
+and that the manager can choose to wait for the order or cancel it and order from the suggested supplier.
+Be factual. Plain text only, no markdown."""
 
 
 def late_orders(purchase_orders, po_lines, receipts, today):
@@ -58,37 +64,89 @@ def stock_situation(order, stock_results, price_list, today):
         fastest = min(delivery.values(), default=0)
         can_wait = days_left is None or days_left > fastest + SAFETY_BUFFER_DAYS
         situation.append({**line, "days_left": days_left, "fastest_other_delivery": fastest,
-                          "can_wait": can_wait})
+                          "can_wait": can_wait, "stock_result": result})
     return situation
 
 
-def write_alert(order, situation):
+def suggest_alternative(order, line, price_list, today):
+    """Next best supplier for one title, leaving out the supplier that is late."""
+    options = [o for o in supplier_options(price_list, line["isbn"], line["days_left"], today)
+               if o["supplier"] != order["supplier"]]
+    if not options or not line["stock_result"]:
+        return None
+    choice = choose_supplier(line["stock_result"], options)
+    return choice if choice.get("supplier") else None
+
+
+def write_alert(order, situation, suggestions):
     """Let the LLM write the alert for the manager (business data only)."""
     facts = (f"PO {order['purchase_orderno']} from {order['supplier']}, "
-             f"due {order['delivery_date'].strftime('%d/%m/%Y')}, {order['days_late']} day(s) late.\n"
-             + "\n".join(f"{s['title']}: {s['quantity']} copies ordered, stock lasts "
-                         f"{s['days_left']} more days, fastest other supplier delivers in "
-                         f"{s['fastest_other_delivery']} day(s)" for s in situation))
+             f"due {order['delivery_date'].strftime('%d/%m/%Y')}, {order['days_late']} day(s) late.\n")
+    for s in situation:
+        facts += (f"{s['title']}: {s['quantity']} copies ordered, stock lasts {s['days_left']} more days.\n")
+        suggestion = suggestions.get(s["isbn"])
+        if suggestion:
+            facts += (f"Suggested supplier: {suggestion['supplier']}, EUR {suggestion['price_cents'] / 100:.2f} "
+                      f"per copy, {suggestion['delivery_days']} day(s) delivery. Why: {suggestion['reason']}\n")
     return ask(ALERT_PROMPT, facts)
 
 
 if __name__ == "__main__":
-    today = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else SIMULATION_DATE
+    send = "--send" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--send"]
+    today = date.fromisoformat(args[0]) if args else SIMULATION_DATE
     data = get_data()
     open_isbns = open_order_isbns(data["po_lines"], data["receipts"])
     stock_results = check_stock(data["books"], data["sales"], open_isbns, data["price_list"], today)
     late = late_orders(data["purchaseorder"], data["po_lines"], data["receipts"], today)
 
+    # open (unread) late-delivery alerts: PO number -> title of that alert
+    open_alerts = {m.get("purchase_orderno"): m.get("Title", "") for m in data["betsy_messages"]
+                   if (m.get("type") or {}).get("Value") == "late delivery"
+                   and (m.get("status") or {}).get("Value") == "new"}
+
     print(f"Late-delivery check for {today}: {len(late)} late order(s)")
     for order in late:
+        po_no = order["purchase_orderno"]
         situation = stock_situation(order, stock_results, data["price_list"], today)
-        print(f"\nPO {order['purchase_orderno']} from {order['supplier']} is "
+        # critical = stock runs out before even the fastest other supplier could deliver
+        critical = any(s["days_left"] is not None and s["days_left"] <= s["fastest_other_delivery"]
+                       for s in situation)
+
+        print(f"\nPO {po_no} from {order['supplier']} is "
               f"{order['days_late']} day(s) late (due {order['delivery_date']})")
         for s in situation:
             print(f"  {s['title']}: stock lasts {s['days_left']} days "
                   f"({'can wait' if s['can_wait'] else 'running out'})")
+
         if all(s["can_wait"] for s in situation):
             print("  -> Enough stock: Betsy waits, no alert.")
-        else:
-            print("  -> ALERT for the manager:")
-            print("  " + write_alert(order, situation).replace("\n", "\n  "))
+            continue
+        if po_no in open_alerts:
+            if not critical or open_alerts[po_no].startswith("URGENT"):
+                print("  -> Already alerted, still waiting for the manager.")
+                continue
+            print("  -> Alert still unread and stock is now critical: sending an URGENT reminder.")
+
+        suggestions = {}
+        for s in situation:
+            if not s["can_wait"]:
+                suggestion = suggest_alternative(order, s, data["price_list"], today)
+                if suggestion:
+                    suggestions[s["isbn"]] = suggestion
+                    print(f"  Suggested: {suggestion['supplier']} "
+                          f"(EUR {suggestion['price_cents'] / 100:.2f}, {suggestion['delivery_days']} days)")
+
+        alert = write_alert(order, situation, suggestions)
+        print("  -> ALERT for the manager:\n  " + alert.replace("\n", "\n  "))
+        if send:
+            create_message({
+                "title": f"{'URGENT: ' if critical else ''}PO {po_no} is {order['days_late']} day(s) late",
+                "message": alert,
+                "type": "late delivery",
+                "purchase_orderno": po_no,
+            })
+            print("  Saved in betsy_messages.")
+
+    if not send:
+        print("\nDry run: nothing saved. Add --send to save the alerts.")

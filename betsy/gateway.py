@@ -8,6 +8,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 GETDATA_URL = os.getenv("BETSY_GETDATA_URL")
+CREATEMESSAGE_URL = os.getenv("BETSY_CREATEMESSAGE_URL")
+CREATEPO_URL = os.getenv("BETSY_CREATEPO_URL")
 TIMEOUT_SECONDS = 60
 
 
@@ -29,10 +31,19 @@ def create_po(po):
     response.raise_for_status()
     return response.text
 
+def create_message(message):
+    """Send one message for the manager to the Create message flow (betsy_messages list)."""
+    if not CREATEMESSAGE_URL:
+        raise RuntimeError("BETSY_CREATEMESSAGE_URL is missing in .env")
+
+    response = requests.post(CREATEMESSAGE_URL, json=message, timeout=TIMEOUT_SECONDS)
+    response.raise_for_status()
+    return response.text
+
 
 if __name__ == "__main__":
     data = get_data()
     for key, rows in data.items():
         print(f"{key}: {len(rows)} rows")
 
-CREATEPO_URL = os.getenv("BETSY_CREATEPO_URL")
+
