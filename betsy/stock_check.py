@@ -34,11 +34,19 @@ def average_daily_sales(sales, isbn, today):
     return total / SALES_WINDOW_DAYS
 
 
-def open_order_isbns(po_lines, receipts):
-    """ISBNs on a purchase order without a goods receipt yet (books still on their way)."""
-    received_pos = {r["purchase_orderno"] for r in receipts}
-    return {line["item_code"] for line in po_lines if line["purchase_orderno"] not in received_pos}
+def open_order_isbns(po_lines, receipts, purchase_orders=None):
+    """ISBNs on a purchase order without a goods receipt yet (books still on their way).
 
+    Rejected and cancelled purchase orders don't count: those books are not coming.
+    """
+    received_pos = {r["purchase_orderno"] for r in receipts}
+    closed_pos = set()
+    if purchase_orders:
+        closed_pos = {po["purchase_orderno"] for po in purchase_orders
+                      if (po.get("status") or {}).get("Value") in ("rejected", "cancelled")}
+    return {line["item_code"] for line in po_lines
+            if line["purchase_orderno"] not in received_pos
+            and line["purchase_orderno"] not in closed_pos}
 
 def delivery_days_per_supplier(price_list, isbn, today):
     """Delivery days per supplier for one title, from each supplier's latest price list."""

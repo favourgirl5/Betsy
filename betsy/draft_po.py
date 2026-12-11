@@ -52,7 +52,7 @@ def build_po(po_number, result, choice):
 if __name__ == "__main__":
     send = "--send" in sys.argv
     data = get_data()
-    open_isbns = open_order_isbns(data["po_lines"], data["receipts"])
+    open_isbns = open_order_isbns(data["po_lines"], data["receipts"], data["purchaseorder"])  
     results = check_stock(data["books"], data["sales"], open_isbns, data["price_list"])
     po_number = next_po_number(data["po_lines"])
 

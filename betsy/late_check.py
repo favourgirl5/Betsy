@@ -96,7 +96,7 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if a != "--send"]
     today = date.fromisoformat(args[0]) if args else SIMULATION_DATE
     data = get_data()
-    open_isbns = open_order_isbns(data["po_lines"], data["receipts"])
+    open_isbns = open_order_isbns(data["po_lines"], data["receipts"], data["purchaseorder"])
     stock_results = check_stock(data["books"], data["sales"], open_isbns, data["price_list"], today)
     late = late_orders(data["purchaseorder"], data["po_lines"], data["receipts"], today)
 
