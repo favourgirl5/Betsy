@@ -10,6 +10,7 @@ from gateway import get_data
 from llm import ask
 from stock_check import check_stock, open_order_isbns
 from supplier_options import supplier_options
+from supplier_score import score_for, supplier_scores
 
 SYSTEM_PROMPT = """You are Betsy, the purchasing assistant of Readers Haven, a small online bookstore.
 You choose one supplier for a book that needs reordering. You only draft; the manager approves.
@@ -19,6 +20,8 @@ How to choose:
    Among those, choose the cheapest unless its price rose sharply.
 2. If no supplier arrives in time, choose the fastest one; a small extra cost is acceptable.
 3. A price rise above 10% compared to earlier weeks is a warning sign.
+4. "reliability_score" (0-1) shows how reliable a supplier has been (on time, complete, correct invoices).
+   Prefer reliable suppliers; mention it in your reason when it affects the choice. Below 0.6 is a warning sign.
 
 Escalate (set "escalate": true) when no supplier arrives in time,
 or when the supplier you choose raised its price by more than 10%.
@@ -30,7 +33,7 @@ Answer with JSON only, in this format:
  "escalate": true or false, "escalation_reason": "short reason or empty"}"""
 
 
-def build_facts(result, options):
+def build_facts(result, options, scores=None):
     """The facts Betsy sends to the LLM: only business data, no personal data."""
     return {
         "title": result["title"],
@@ -44,6 +47,7 @@ def build_facts(result, options):
                 "delivery_days": o["delivery_days"],
                 "arrives_in_time": o["arrives_in_time"],
                 "price_change_pct": o["price_change_pct"],
+                "reliability_score": score_for(scores or {}, o["supplier"]),
             }
             for o in options
         ],
@@ -59,9 +63,9 @@ def parse_answer(text):
     return json.loads(text[: text.rfind("}") + 1])
 
 
-def choose_supplier(result, options):
+def choose_supplier(result, options, scores=None):
     """Ask the LLM for a choice and check it; escalate if the answer can't be trusted."""
-    facts = build_facts(result, options)
+    facts = build_facts(result, options, scores)
     valid_suppliers = {o["supplier"] for o in options}
     try:
         choice = parse_answer(ask(SYSTEM_PROMPT, json.dumps(facts)))

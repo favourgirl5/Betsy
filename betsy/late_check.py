@@ -23,6 +23,7 @@ from stock_check import (SAFETY_BUFFER_DAYS, SIMULATION_DATE, check_stock,
                          delivery_days_per_supplier, open_order_isbns, to_local_date)
 from supplier_choice import choose_supplier
 from supplier_options import supplier_options
+from supplier_score import supplier_scores
 
 ALERT_PROMPT ="""A delivery is late and stock is running low. Write a short alert for the manager (max 4 sentences).
 First ask the manager to check whether the books may have arrived without the goods receipt being registered.
@@ -68,13 +69,13 @@ def stock_situation(order, stock_results, price_list, today):
     return situation
 
 
-def suggest_alternative(order, line, price_list, today):
+def suggest_alternative(order, line, price_list, today, scores=None):
     """Next best supplier for one title, leaving out the supplier that is late."""
     options = [o for o in supplier_options(price_list, line["isbn"], line["days_left"], today)
                if o["supplier"] != order["supplier"]]
     if not options or not line["stock_result"]:
         return None
-    choice = choose_supplier(line["stock_result"], options)
+    choice = choose_supplier(line["stock_result"], options, scores)
     return choice if choice.get("supplier") else None
 
 
@@ -99,6 +100,7 @@ if __name__ == "__main__":
     open_isbns = open_order_isbns(data["po_lines"], data["receipts"], data["purchaseorder"])
     stock_results = check_stock(data["books"], data["sales"], open_isbns, data["price_list"], today)
     late = late_orders(data["purchaseorder"], data["po_lines"], data["receipts"], today)
+    scores = supplier_scores(data["purchaseorder"], data["receipts"], data["Registration"])
 
     # open (unread) late-delivery alerts: PO number -> title of that alert
     open_alerts = {m.get("purchase_orderno"): m.get("Title", "") for m in data["betsy_messages"]
@@ -131,7 +133,7 @@ if __name__ == "__main__":
         suggestions = {}
         for s in situation:
             if not s["can_wait"]:
-                suggestion = suggest_alternative(order, s, data["price_list"], today)
+                suggestion = suggest_alternative(order, s, data["price_list"], today, scores)
                 if suggestion:
                     suggestions[s["isbn"]] = suggestion
                     print(f"  Suggested: {suggestion['supplier']} "

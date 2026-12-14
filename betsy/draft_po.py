@@ -11,6 +11,7 @@ from gateway import create_po, get_data
 from stock_check import SIMULATION_DATE, check_stock, open_order_isbns
 from supplier_choice import choose_supplier
 from supplier_options import supplier_options
+from supplier_score import supplier_scores
 
 TARGET_STOCK = 30   # keep 30 copies of each title; order the difference
 
@@ -55,12 +56,13 @@ if __name__ == "__main__":
     open_isbns = open_order_isbns(data["po_lines"], data["receipts"], data["purchaseorder"])  
     results = check_stock(data["books"], data["sales"], open_isbns, data["price_list"])
     po_number = next_po_number(data["po_lines"])
+    scores = supplier_scores(data["purchaseorder"], data["receipts"], data["Registration"])
 
     for r in results:
         if not r["needs_reorder"]:
             continue
         options = supplier_options(data["price_list"], r["isbn"], r["days_left"])
-        choice = choose_supplier(r, options)
+        choice = choose_supplier(r, options, scores)
         if not choice["supplier"]:
             print(f"\n{r['title']}: no valid choice, needs the manager. {choice['reason']}")
             continue
