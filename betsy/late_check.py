@@ -24,11 +24,11 @@ from stock_check import (SAFETY_BUFFER_DAYS, SIMULATION_DATE, check_stock,
 from supplier_choice import choose_supplier
 from supplier_options import supplier_options
 
-ALERT_PROMPT = """You are Betsy, the purchasing assistant of Readers Haven, a small online bookstore.
-A delivery is late and stock is running low. Write a short alert for the manager (max 4 sentences):
-what is late, how long the stock will last, which other supplier you suggest and why,
-and that the manager can choose to wait for the order or cancel it and order from the suggested supplier.
-Be factual. Plain text only, no markdown."""
+ALERT_PROMPT ="""A delivery is late and stock is running low. Write a short alert for the manager (max 4 sentences).
+First ask the manager to check whether the books may have arrived without the goods receipt being registered.
+Then say how long the stock will last, which other supplier you suggest and why,
+and that if the order has not arrived, the manager can wait or cancel and order from the suggested supplier.
+Plain text only, no markdown."""
 
 
 def late_orders(purchase_orders, po_lines, receipts, today):
