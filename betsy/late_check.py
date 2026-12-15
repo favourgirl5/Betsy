@@ -140,6 +140,10 @@ if __name__ == "__main__":
                           f"(EUR {suggestion['price_cents'] / 100:.2f}, {suggestion['delivery_days']} days)")
 
         alert = write_alert(order, situation, suggestions)
+        if not alert:   # AI unavailable: a plain alert built from the facts
+            alert = (f"PO {po_no} from {order['supplier']} is {order['days_late']} day(s) late. "
+                     + " ".join(f"{s['title']}: stock lasts {s['days_left']} days." for s in situation)
+                     + " Please check whether it arrived, wait, or cancel and reorder. (AI unavailable)")
         print("  -> ALERT for the manager:\n  " + alert.replace("\n", "\n  "))
         if send:
             create_message({

@@ -1,5 +1,5 @@
 {
-  "today": "2026-11-30",
+  "today": "2026-12-01",
   "booked_lines": [
     33,
     34,
@@ -27,6 +27,11 @@
     "2026-11-29 Fourth Wing (wanted 3, had 1)",
     "2026-11-29 Funny Story (wanted 8, had 2)",
     "2026-11-30 Fourth Wing (wanted 2, had 0)",
-    "2026-11-30 Funny Story (wanted 6, had 0)"
-  ]
+    "2026-11-30 Funny Story (wanted 6, had 0)",
+    "2026-12-01 morning Fourth Wing (wanted 1, had 0)",
+    "2026-12-01 morning Funny Story (wanted 2, had 0)",
+    "2026-12-01 midday Fourth Wing (wanted 1, had 0)",
+    "2026-12-01 midday Funny Story (wanted 2, had 0)"
+  ],
+  "parts_done": 2
 }

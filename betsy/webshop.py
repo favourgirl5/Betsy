@@ -1,11 +1,14 @@
-"""Webshop simulator: plays the Readers Haven webshop one day at a time.
+"""Webshop simulator: plays the Readers Haven webshop, one part of the day at a time.
 
-    python betsy/webshop.py next-day   move to the next day:
-                                         - book new goods receipts into stock
-                                         - customers buy books (sales + stock go to SharePoint)
+A day has three parts (morning, midday, afternoon), matching Betsy's three daily runs.
+
+    python betsy/webshop.py next       play the next part of the day (after the afternoon: next day)
+    python betsy/webshop.py next-day   play all remaining parts of the day at once
     python betsy/webshop.py book       only book newly uploaded goods receipts into stock
-    python betsy/webshop.py status     show the simulation date
+    python betsy/webshop.py status     show the simulation date and part of the day
 
+Each part: new goods receipts are booked into stock, customers buy books (sales + stock go to
+SharePoint), and on Monday mornings the suppliers send new price lists.
 The simulation date is kept in sim_state.json; all of Betsy's scripts use it as "today".
 """
 import json
@@ -16,6 +19,10 @@ from datetime import date, timedelta
 
 from gateway import get_data, webshop
 from stock_check import STATE_FILE, average_daily_sales, load_state, to_local_date
+
+PROFILES_FILE = "test_data/supplier_profiles.json"
+PARTS = ["morning", "midday", "afternoon"]
+SHARE = [0.0, 0.3, 0.7, 1.0]            # cumulative share of the day's sales after each part
 
 
 def save_state(state):
@@ -40,13 +47,18 @@ def book_receipts(data, state, stock):
     return changed
 
 
-def customer_sales(data, stock, today):
-    """Customers buy books today: random demand around each title's recent sales speed."""
+def customer_sales(data, stock, today, part):
+    """Customers buy books in this part of the day.
+
+    The whole day's demand is drawn once per day (same every time for that date),
+    then split over the three parts: 30% morning, 40% midday, 30% afternoon.
+    """
     rng = random.Random(today.toordinal())
     sales, changed, stockouts = [], set(), []
     for isbn, book in stock.items():
         speed = average_daily_sales(data["sales"], isbn, today - timedelta(days=1))
-        wanted = max(0, round(rng.gauss(speed, math.sqrt(speed)))) if speed > 0 else 0
+        day_wanted = max(0, round(rng.gauss(speed, math.sqrt(speed)))) if speed > 0 else 0
+        wanted = round(day_wanted * SHARE[part + 1]) - round(day_wanted * SHARE[part])
         sold = min(wanted, int(book["stock_qty"]))
         if wanted > sold:
             stockouts.append(f"{book['title']} (wanted {wanted}, had {int(book['stock_qty'])})")
@@ -55,8 +67,6 @@ def customer_sales(data, stock, today):
             changed.add(isbn)
             sales.append({"isbn": isbn, "sale_date": today.isoformat(), "quantity": sold})
     return sales, changed, stockouts
-
-PROFILES_FILE = "test_data/supplier_profiles.json"
 
 
 def weekly_price_lists(data, profiles, today):
@@ -83,48 +93,61 @@ def weekly_price_lists(data, profiles, today):
                        "delivery_days": profile["delivery_days"], "valid_from": today.isoformat()})
     return prices
 
+
 def stock_updates(stock, changed):
     return [{"id": stock[i]["ID"], "stock_qty": int(stock[i]["stock_qty"])} for i in changed]
 
 
-if __name__ == "__main__":
-    command = sys.argv[1] if len(sys.argv) > 1 else "status"
-    state = load_state()
-    if command == "status":
-        print(f"Simulation date: {state['today']}")
-        sys.exit()
+def play_part(state, profiles):
+    """Play the next part of the day and send everything to SharePoint."""
+    if state.get("parts_done", len(PARTS)) >= len(PARTS):   # day finished -> start the next day
+        state["today"] = (date.fromisoformat(state["today"]) + timedelta(days=1)).isoformat()
+        state["parts_done"] = 0
+    today, part = date.fromisoformat(state["today"]), state["parts_done"]
+    print(f"=== Webshop {today} {PARTS[part]} ===")
 
     data = get_data()
     stock = {b["isbn"]: {**b, "title": b.get("title", b.get("Title"))} for b in data["books"]}
-
-    if command == "book":
-        changed = book_receipts(data, state, stock)
-        if changed:
-            webshop({"sales": [], "stock": stock_updates(stock, changed)})
-        save_state(state)
-        print(f"Booked {len(changed)} title(s) into stock.")
-        sys.exit()
-
-    if command != "next-day":
-        sys.exit(__doc__)
-
-    today = date.fromisoformat(state["today"]) + timedelta(days=1)
-    print(f"=== Webshop day {today} ===")
-
     changed = book_receipts(data, state, stock)
-    sales, sold_titles, stockouts = customer_sales(data, stock, today)
+    sales, sold_titles, stockouts = customer_sales(data, stock, today, part)
     changed |= sold_titles
-    with open(PROFILES_FILE) as f:
-        profiles = json.load(f)
-    prices = weekly_price_lists(data, profiles, today)
+    prices = weekly_price_lists(data, profiles, today) if part == 0 else []
+
     webshop({"sales": sales, "stock": stock_updates(stock, changed), "prices": prices})
     if prices:
         print(f"  Monday: {len(prices)} new supplier prices received")
     print(f"  {sum(s['quantity'] for s in sales)} books sold across {len(sales)} titles")
     for s in stockouts:
         print(f"  OUT OF STOCK: {s}")
-    state.setdefault("stockouts", []).extend(f"{today} {s}" for s in stockouts)
+    state.setdefault("stockouts", []).extend(f"{today} {PARTS[part]} {s}" for s in stockouts)
 
-    state["today"] = today.isoformat()
+    state["parts_done"] = part + 1
     save_state(state)
-    print(f"\nNow run Betsy for {today}.")
+
+
+if __name__ == "__main__":
+    command = sys.argv[1] if len(sys.argv) > 1 else "status"
+    state = load_state()
+
+    if command == "status":
+        done = state.get("parts_done", len(PARTS))
+        print(f"Simulation date: {state['today']}  ({done}/{len(PARTS)} parts of the day played)")
+
+    elif command == "book":
+        data = get_data()
+        stock = {b["isbn"]: {**b, "title": b.get("title", b.get("Title"))} for b in data["books"]}
+        changed = book_receipts(data, state, stock)
+        if changed:
+            webshop({"sales": [], "stock": stock_updates(stock, changed)})
+        save_state(state)
+        print(f"Booked {len(changed)} title(s) into stock.")
+
+    elif command in ("next", "next-day"):
+        with open(PROFILES_FILE) as f:
+            profiles = json.load(f)
+        play_part(state, profiles)
+        while command == "next-day" and state["parts_done"] < len(PARTS):
+            play_part(state, profiles)
+
+    else:
+        sys.exit(__doc__)

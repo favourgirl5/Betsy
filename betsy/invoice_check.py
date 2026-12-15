@@ -49,10 +49,19 @@ def rejected_invoices(registrations, purchase_orders, our_suppliers, already_mes
 
 
 def write_message_and_email(invoice):
-    """Let the LLM write the manager note and the supplier email (business data only)."""
-    facts = json.dumps(invoice)
-    answer = parse_answer(ask(INVOICE_PROMPT, facts))
-    return answer.get("message", ""), answer.get("email", "")
+    """Let the LLM write the manager note and the supplier email. Plain fallback if the AI is unavailable."""
+    answer = ask(INVOICE_PROMPT, json.dumps(invoice))
+    try:
+        parsed = parse_answer(answer)
+        return parsed.get("message", ""), parsed.get("email", "")
+    except (json.JSONDecodeError, ValueError):
+        message = (f"Invoice {invoice['invoice_no']} from {invoice['supplier']} was rejected: "
+                   f"{invoice['reason']} (AI unavailable - please check it yourself.)")
+        email = (f"Dear {invoice['supplier']},\n\nWe could not process invoice {invoice['invoice_no']} "
+                 f"for PO {invoice['purchase_orderno']}: {invoice['reason']}\n"
+                 "Could you please check this and send a corrected invoice?\n\n"
+                 "Kind regards,\nReaders Haven Purchasing")
+        return message, email
 
 
 if __name__ == "__main__":

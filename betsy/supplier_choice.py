@@ -66,19 +66,32 @@ def parse_answer(text):
     return json.loads(text[: text.rfind("}") + 1])
 
 
+def rule_choice(options, reason):
+    """Fallback without AI: cheapest supplier that arrives in time, otherwise the fastest. Always escalated."""
+    in_time = [o for o in options if o["arrives_in_time"]]
+    chosen = min(in_time, key=lambda o: o["price_cents"]) if in_time else \
+        min(options, key=lambda o: (o["delivery_days"], o["price_cents"]))
+    return {"supplier": chosen["supplier"], "price_cents": chosen["price_cents"],
+            "delivery_days": chosen["delivery_days"], "reason": reason, "alternatives": [],
+            "escalate": True, "escalation_reason": "Chosen by a simple rule, not by Betsy's AI - please check"}
+
+
 def choose_supplier(result, options, scores=None, feedback=None):
-    """Ask the LLM for a choice and check it; escalate if the answer can't be trusted."""
+    """Ask the LLM for a choice and check it. If the AI is unavailable, fall back to a simple rule."""
     facts = build_facts(result, options, scores, feedback)
     valid_suppliers = {o["supplier"] for o in options}
+    answer = ask(SYSTEM_PROMPT, json.dumps(facts))
+    if not answer:
+        return rule_choice(options, "AI unavailable: cheapest supplier that arrives in time "
+                                    "(or the fastest if none does).")
     try:
-        choice = parse_answer(ask(SYSTEM_PROMPT, json.dumps(facts)))
+        choice = parse_answer(answer)
     except (json.JSONDecodeError, ValueError):
-        return {"supplier": None, "reason": "Betsy could not read the LLM answer.",
-                "alternatives": [], "escalate": True, "escalation_reason": "Invalid LLM answer"}
+        return rule_choice(options, "Betsy could not read the AI answer: simple rule used instead.")
 
     if choice.get("supplier") not in valid_suppliers:
-        return {"supplier": None, "reason": f"LLM chose an unknown supplier: {choice.get('supplier')}",
-                "alternatives": [], "escalate": True, "escalation_reason": "Unknown supplier"}
+        return rule_choice(options, f"The AI chose an unknown supplier ({choice.get('supplier')}): "
+                                    "simple rule used instead.")
 
     chosen = next(o for o in options if o["supplier"] == choice["supplier"])
     choice["price_cents"] = chosen["price_cents"]           # price from the price list, not the LLM
