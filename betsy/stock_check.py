@@ -7,12 +7,26 @@ unless it is already on an open order (a purchase order without a goods receipt)
 Reorder point = slowest supplier's delivery days + buffer, so slower (cheaper) suppliers stay an option.
 Urgent = stock runs out before even the fastest supplier could deliver.
 """
+import json
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from gateway import get_data
 
-SIMULATION_DATE = date(2026, 11, 27)   # "today" in the simulation
+START_DATE = date(2026, 11, 27)        # first day of the simulation
+STATE_FILE = "sim_state.json"          # simulation date, shared by all of Betsy's scripts
+
+
+def load_state():
+    """The simulation state; starts on START_DATE if there is no state file yet."""
+    try:
+        with open(STATE_FILE) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {"today": START_DATE.isoformat(), "booked_lines": [], "arrivals": {}, "delivered": []}
+
+
+SIMULATION_DATE = date.fromisoformat(load_state()["today"])      # "today" in the simulation
 SALES_WINDOW_DAYS = 14                 # average sales over the last 14 days
 SAFETY_BUFFER_DAYS = 2                 # extra days in case a delivery is late
 

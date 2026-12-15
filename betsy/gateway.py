@@ -10,6 +10,7 @@ load_dotenv()
 GETDATA_URL = os.getenv("BETSY_GETDATA_URL")
 CREATEMESSAGE_URL = os.getenv("BETSY_CREATEMESSAGE_URL")
 CREATEPO_URL = os.getenv("BETSY_CREATEPO_URL")
+WEBSHOP_URL = os.getenv("BETSY_WEBSHOP_URL")
 TIMEOUT_SECONDS = 60
 
 
@@ -37,6 +38,15 @@ def create_message(message):
         raise RuntimeError("BETSY_CREATEMESSAGE_URL is missing in .env")
 
     response = requests.post(CREATEMESSAGE_URL, json=message, timeout=TIMEOUT_SECONDS)
+    response.raise_for_status()
+    return response.text
+
+def webshop(payload):
+    """Send one day of webshop activity (sales + new stock levels) to the webshop flow."""
+    if not WEBSHOP_URL:
+        raise RuntimeError("BETSY_WEBSHOP_URL is missing in .env")
+
+    response = requests.post(WEBSHOP_URL, json=payload, timeout=120)
     response.raise_for_status()
     return response.text
 
