@@ -28,3 +28,21 @@ Invoice exception check: 0 new rejected invoice(s)
 --- draft_po.py ---
 
 === Done. Check the app for drafts and messages. ===
+=== Betsy's daily run for 2026-12-01 ===
+
+--- late_check.py ---
+Late-delivery check for 2026-12-01: 1 late order(s)
+
+PO 90000004 from Lowlands Book Distribution is 1 day(s) late (due 2026-11-30)
+  Funny Story: stock lasts 0.0 days (running out)
+  Suggested: Tulip Press Supply (EUR 12.68, 1 days)
+  -> ALERT for the manager:
+  Hi Favour, could you please check if the delivery for Funny Story (PO 90000004) might have arrived without the goods receipt being registered yet? Our stock currently lasts 0 days, so I suggest Tulip Press Supply at EUR 12.68 per copy since they are our fastest alternative with 1-day delivery. If the shipment hasn't arrived, you can either choose to wait for it or cancel and place a new order with Tulip Press Supply.
+  Saved in betsy_messages.
+
+--- invoice_check.py ---
+Invoice exception check: 0 new rejected invoice(s)
+
+--- draft_po.py ---
+
+=== Done. Check the app for drafts and messages. ===
