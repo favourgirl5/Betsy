@@ -4,6 +4,7 @@ Run without arguments for a dry run (prints the POs only).
 Run with --send to save them in SharePoint as drafts for the manager to approve.
 Betsy can only draft; nothing goes to a supplier until the manager approves (NFR1).
 If the manager rejected an earlier order for a title, Betsy follows the manager's note.
+Titles going to the same supplier are combined into one PO with several lines.
 """
 import sys
 from datetime import timedelta
@@ -44,29 +45,38 @@ def order_quantity(result, choice):
     return max(TARGET_STOCK - int(result["stock"]), 1)
 
 
-def build_po(po_number, result, choice):
-    """Turn Betsy's choice into the PO the Create PO flow expects."""
+def build_line(result, choice):
+    """One PO line for one title."""
     quantity = order_quantity(result, choice)
-    unit_price = choice["price_cents"] / 100
-    line_total = round(quantity * choice["price_cents"] / 100, 2)
-    alternatives = "\n".join(f"{a.get('supplier')}: {a.get('why_not')}"
-                             for a in choice.get("alternatives", []))
+    return {
+        "item_code": result["isbn"],
+        "description": result["title"],
+        "quantity": quantity,
+        "unit_price": choice["price_cents"] / 100,
+        "linetotal": round(quantity * choice["price_cents"] / 100, 2),
+    }
+
+
+def build_po(po_number, supplier, picks):
+    """One PO per supplier, with a line for every title Betsy chose that supplier for.
+
+    picks: list of (result, choice) for this supplier.
+    """
+    lines = [build_line(r, c) for r, c in picks]
+    delivery_days = max(c["delivery_days"] for _, c in picks)
+    reason = "\n".join(f"{r['title']}: {c['reason']}" for r, c in picks)
+    alternatives = "\n".join(f"{r['title']} - {a.get('supplier')}: {a.get('why_not')}"
+                             for r, c in picks for a in c.get("alternatives", []))
     return {
         "purchase_orderno": str(po_number),
-        "supplier": choice["supplier"],
+        "supplier": supplier,
         "order_date": SIMULATION_DATE.isoformat(),
-        "delivery_date": (SIMULATION_DATE + timedelta(days=choice["delivery_days"])).isoformat(),
-        "total_amount": line_total,
-        "reason": choice["reason"],
+        "delivery_date": (SIMULATION_DATE + timedelta(days=delivery_days)).isoformat(),
+        "total_amount": round(sum(l["linetotal"] for l in lines), 2),
+        "reason": reason,
         "alternatives": alternatives,
-        "escalated": bool(choice.get("escalate")),
-        "lines": [{
-            "item_code": result["isbn"],
-            "description": result["title"],
-            "quantity": quantity,
-            "unit_price": unit_price,
-            "linetotal": line_total,
-        }],
+        "escalated": any(c.get("escalate") for _, c in picks),
+        "lines": lines,
     }
 
 
@@ -78,6 +88,8 @@ if __name__ == "__main__":
     po_number = next_po_number(data["po_lines"], data["purchaseorder"])
     scores = supplier_scores(data["purchaseorder"], data["receipts"], data["Registration"])
 
+    # 1. Betsy chooses a supplier for every title that needs reordering
+    per_supplier = {}
     for r in results:
         if not r["needs_reorder"]:
             continue
@@ -87,15 +99,19 @@ if __name__ == "__main__":
         if not choice["supplier"]:
             print(f"\n{r['title']}: no valid choice, needs the manager. {choice['reason']}")
             continue
-
-        po = build_po(po_number, r, choice)
-        line = po["lines"][0]
-        print(f"\nPO {po['purchase_orderno']}  {po['supplier']}  {line['description']}  "
-              f"{line['quantity']} x EUR {line['unit_price']:.2f} = EUR {po['total_amount']:.2f}  "
-              f"delivery {po['delivery_date']}{'  ESCALATED' if po['escalated'] else ''}")
         if feedback:
-            print(f"  (Following the manager's note: {feedback})")
-        print(f"  Reason: {po['reason']}")
+            print(f"\n{r['title']}: following the manager's note: {feedback}")
+        per_supplier.setdefault(choice["supplier"], []).append((r, choice))
+
+    # 2. One PO per supplier, with all titles for that supplier as lines
+    for supplier, picks in per_supplier.items():
+        po = build_po(po_number, supplier, picks)
+        print(f"\nPO {po['purchase_orderno']}  {supplier}  EUR {po['total_amount']:.2f}  "
+              f"delivery {po['delivery_date']}{'  ESCALATED' if po['escalated'] else ''}")
+        for line in po["lines"]:
+            print(f"  {line['description']}: {line['quantity']} x EUR {line['unit_price']:.2f}"
+                  f" = EUR {line['linetotal']:.2f}")
+        print("  Reason:\n    " + po["reason"].replace("\n", "\n    "))
         if send:
             create_po(po)
             print("  Saved as draft in SharePoint.")
