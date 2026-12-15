@@ -45,3 +45,43 @@ Traceback (most recent call last):
 openai.InternalServerError: Error code: 502 - {'error': {'message': 'Invalid response received from openrouter: {"error":{"message":"Provider returned error","code":502,"metadata":{"raw":"{\\n  \\"error\\": {\\n    \\"code\\": 403,\\n    \\"message\\": \\"Request rejected due to terms of use violation. Your account has been flagged for suspicious activity. Please check the email associated with your account for more details.\\",\\n    \\"status\\": \\"PERMISSION_DENIED\\"\\n  }\\n}\\n","provider_name":"Google","is_byok":false,"provider_error_code":"403"}},"user_id":"user_2wztY7VOa3aopenYTmNtGj5F4nC"}', 'type': None, 'param': None, 'code': None}, 'provider': 'openrouter'}
 
 late_check.py failed - Betsy stops here so nothing is done twice. Fix it and run again.
+=== Webshop 2026-12-02 morning ===
+  9 books sold across 8 titles
+  OUT OF STOCK: Fourth Wing (wanted 1, had 0)
+  OUT OF STOCK: Funny Story (wanted 2, had 0)
+=== Betsy's daily run for 2026-12-02 ===
+
+--- late_check.py ---
+Late-delivery check for 2026-12-02: 1 late order(s)
+
+PO 90000004 from Lowlands Book Distribution is 2 day(s) late (due 2026-11-30)
+  Funny Story: stock lasts 0.0 days (running out)
+  -> Already alerted, still waiting for the manager.
+
+--- invoice_check.py ---
+Invoice exception check: 0 new rejected invoice(s)
+
+--- draft_po.py ---
+
+=== Done. Check the app for drafts and messages. ===
+=== Webshop 2026-12-02 midday ===
+  Booked receipt GR-20261215-138: +28 Funny Story
+  12 books sold across 10 titles
+  OUT OF STOCK: Fourth Wing (wanted 2, had 0)
+=== Betsy's daily run for 2026-12-02 ===
+
+--- late_check.py ---
+Late-delivery check for 2026-12-02: 0 late order(s)
+
+--- invoice_check.py ---
+Invoice exception check: 0 new rejected invoice(s)
+
+--- draft_po.py ---
+
+PO 90000009  BookBridge Europe  EUR 36.88  delivery 2026-12-05
+  Funny Story: 4 x EUR 9.22 = EUR 36.88
+  Reason:
+    Funny Story: BookBridge Europe is the cheapest option that arrives in time, with solid reliability and almost no price increase.
+  Saved as draft in SharePoint.
+
+=== Done. Check the app for drafts and messages. ===
