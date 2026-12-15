@@ -1,0 +1,30 @@
+Late-delivery check for 2026-11-30: 0 late order(s)
+Invoice exception check: 0 new rejected invoice(s)
+
+Better Than the Movies: following the manager's note: order 30 copies instead 
+
+PO 90000007  BookBridge Europe  EUR 225.60  delivery 2026-12-03
+  Better Than the Movies: 30 x EUR 7.52 = EUR 225.60
+  Reason:
+    Better Than the Movies: BookBridge Europe is our cheapest option at €7.52 per copy, arrives well in time in 3 days, and comes with a nice 16.6% price drop as requested for 30 copies.
+  Saved as draft in SharePoint.
+=== Betsy's daily run for 2026-11-30 ===
+
+--- late_check.py ---
+
+--- invoice_check.py ---
+
+--- draft_po.py ---
+
+=== Done. Check the app for drafts and messages. ===
+=== Betsy's daily run for 2026-11-30 ===
+
+--- late_check.py ---
+Late-delivery check for 2026-11-30: 0 late order(s)
+
+--- invoice_check.py ---
+Invoice exception check: 0 new rejected invoice(s)
+
+--- draft_po.py ---
+
+=== Done. Check the app for drafts and messages. ===
