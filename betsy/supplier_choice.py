@@ -22,6 +22,8 @@ How to choose:
 3. A price rise above 10% compared to earlier weeks is a warning sign.
 4. "reliability_score" (0-1) shows how reliable a supplier has been (on time, complete, correct invoices).
    Prefer reliable suppliers; mention it in your reason when it affects the choice. Below 0.6 is a warning sign.
+5. "manager_feedback" is the manager's note on an earlier rejected order for this book. Follow it.
+   If it asks for a specific number of copies, add "quantity": <number> to your JSON answer.
 
 Escalate (set "escalate": true) when no supplier arrives in time,
 or when the supplier you choose raised its price by more than 10%.
@@ -33,13 +35,14 @@ Answer with JSON only, in this format:
  "escalate": true or false, "escalation_reason": "short reason or empty"}"""
 
 
-def build_facts(result, options, scores=None):
+def build_facts(result, options, scores=None, feedback=None):
     """The facts Betsy sends to the LLM: only business data, no personal data."""
     return {
         "title": result["title"],
         "days_left": result["days_left"],
         "sells_per_day": result["avg_daily_sales"],
         "urgent": result["urgent"],
+        "manager_feedback": feedback,
         "options": [
             {
                 "supplier": o["supplier"],
@@ -63,9 +66,9 @@ def parse_answer(text):
     return json.loads(text[: text.rfind("}") + 1])
 
 
-def choose_supplier(result, options, scores=None):
+def choose_supplier(result, options, scores=None, feedback=None):
     """Ask the LLM for a choice and check it; escalate if the answer can't be trusted."""
-    facts = build_facts(result, options, scores)
+    facts = build_facts(result, options, scores, feedback)
     valid_suppliers = {o["supplier"] for o in options}
     try:
         choice = parse_answer(ask(SYSTEM_PROMPT, json.dumps(facts)))
@@ -85,14 +88,15 @@ def choose_supplier(result, options, scores=None):
 
 if __name__ == "__main__":
     data = get_data()
-    open_isbns = open_order_isbns(data["po_lines"], data["receipts"])
+    open_isbns = open_order_isbns(data["po_lines"], data["receipts"], data["purchaseorder"])
     results = check_stock(data["books"], data["sales"], open_isbns, data["price_list"])
+    scores = supplier_scores(data["purchaseorder"], data["receipts"], data["Registration"])
 
     for r in results:
         if not r["needs_reorder"]:
             continue
         options = supplier_options(data["price_list"], r["isbn"], r["days_left"])
-        choice = choose_supplier(r, options)
+        choice = choose_supplier(r, options, scores)
         print(f"\n{r['title']} ({'URGENT' if r['urgent'] else 'REORDER'}, {r['days_left']} days left)")
         if choice["supplier"]:
             print(f"  Choice: {choice['supplier']}  EUR {choice['price_cents'] / 100:.2f}, "
