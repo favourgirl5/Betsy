@@ -1,0 +1,24 @@
+{
+  "mode": "rule",
+  "days": 30,
+  "seed": 42,
+  "orders": 67,
+  "escalations": 11,
+  "spend_cents": 1099698,
+  "late": 11,
+  "stockout_days": 15,
+  "lost_sales": 37,
+  "ai_calls": 0,
+  "stockout_titles": {
+    "It Ends with Us": 1,
+    "Lessons in Chemistry": 1,
+    "Verity": 3,
+    "A Court of Thorns and Roses": 1,
+    "The Silent Patient": 2,
+    "Onyx Storm": 2,
+    "Fourth Wing": 1,
+    "Funny Story": 2,
+    "Icebreaker": 2
+  },
+  "deliveries": 58
+}

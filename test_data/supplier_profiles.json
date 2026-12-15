@@ -1,0 +1,37 @@
+{
+  "Lowlands Book Distribution": {
+    "type": "reliable_pricey",
+    "delivery_days": 2,
+    "on_time_rate": 0.95,
+    "price_factor": 1.08,
+    "price_volatility": 0.01
+  },
+  "PageTurner Wholesale": {
+    "type": "cheap_slow",
+    "delivery_days": 5,
+    "on_time_rate": 0.7,
+    "price_factor": 0.92,
+    "price_volatility": 0.02
+  },
+  "Northsea Books": {
+    "type": "balanced",
+    "delivery_days": 3,
+    "on_time_rate": 0.9,
+    "price_factor": 1.0,
+    "price_volatility": 0.02
+  },
+  "BookBridge Europe": {
+    "type": "erratic_pricing",
+    "delivery_days": 3,
+    "on_time_rate": 0.85,
+    "price_factor": 0.98,
+    "price_volatility": 0.12
+  },
+  "Tulip Press Supply": {
+    "type": "fast_expensive",
+    "delivery_days": 1,
+    "on_time_rate": 0.92,
+    "price_factor": 1.15,
+    "price_volatility": 0.02
+  }
+}
