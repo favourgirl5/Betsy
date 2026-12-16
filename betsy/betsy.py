@@ -14,7 +14,7 @@ import sys
 
 from stock_check import SIMULATION_DATE
 
-STEPS = ["late_check.py", "invoice_check.py", "draft_po.py"]
+STEPS = ["late_check.py", "invoice_check.py", "draft_po.py", "save_scores.py"]
 
 if __name__ == "__main__":
     dry = "--dry" in sys.argv

@@ -50,6 +50,15 @@ def webshop(payload):
     response.raise_for_status()
     return response.text
 
+def save_scores(payload):
+    """Send new supplier score records to the Save scores flow (supplier scores list)."""
+    url = os.getenv("BETSY_SAVESCORES_URL")
+    if not url:
+        raise RuntimeError("BETSY_SAVESCORES_URL is missing in .env")
+
+    response = requests.post(url, json=payload, timeout=TIMEOUT_SECONDS)
+    response.raise_for_status()
+    return response.text
 
 if __name__ == "__main__":
     data = get_data()
