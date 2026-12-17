@@ -85,3 +85,32 @@ PO 90000009  BookBridge Europe  EUR 36.88  delivery 2026-12-05
   Saved as draft in SharePoint.
 
 === Done. Check the app for drafts and messages. ===
+=== Webshop 2026-12-03 morning ===
+  Booked receipt GR-20261216-685: +30 Fourth Wing
+  Booked receipt GR-20261216-206: +30 Better Than the Movies
+  11 books sold across 10 titles
+=== Betsy's daily run for 2026-12-03 ===
+
+--- late_check.py ---
+Late-delivery check for 2026-12-03: 0 late order(s)
+
+--- invoice_check.py ---
+Invoice exception check: 0 new rejected invoice(s)
+
+--- draft_po.py ---
+
+The Midnight Library: following the manager's note: when do we run out of this book btw, and what abput Tulip press though more expensive are they reliable
+
+PO 90000012  PageTurner Wholesale  EUR 204.00  delivery 2026-12-08
+  The Midnight Library: 24 x EUR 8.50 = EUR 204.00
+  Reason:
+    The Midnight Library: We have about 6.5 days of stock left, so PageTurner is our best and cheapest choice at €8.50, arriving in 5 days. Regarding your note, Tulip Press is quite reliable (0.80 score), but significantly pricier.
+  Saved as draft in SharePoint.
+
+--- save_scores.py ---
+Supplier score records for 2026-12-03: 2 new
+  PO 90000004 Lowlands Book Distribution: on time False, complete True, invoice correct True
+  PO 90000007 BookBridge Europe: on time True, complete True, invoice correct True
+  Saved to SharePoint.
+
+=== Done. Check the app for drafts and messages. ===

@@ -26,15 +26,22 @@ def next_po_number(po_lines, purchase_orders):
 
 
 def manager_feedback(purchase_orders, po_lines, isbn):
-    """The manager's note on the most recent rejected PO for this title (or None)."""
-    rejected = {po["purchase_orderno"]: po for po in purchase_orders
-                if (po.get("status") or {}).get("Value") == "rejected" and po.get("manager_note")}
-    notes = [rejected[l["purchase_orderno"]] for l in po_lines
-             if l["item_code"] == isbn and l["purchase_orderno"] in rejected]
-    if not notes:
-        return None
-    latest = max(notes, key=lambda po: po.get("Modified", ""))
-    return latest["manager_note"]
+    """Return the manager's latest note for this title, but only if it is still relevant:
+    a rejection or cancellation that no newer approved order has followed."""
+    po_numbers = {line["purchase_orderno"] for line in po_lines if line["item_code"] == isbn}
+    orders = sorted(
+        (po for po in purchase_orders if po["purchase_orderno"] in po_numbers),
+        key=lambda po: po["purchase_orderno"],
+        reverse=True,
+    )
+    for po in orders:
+        status = (po.get("status") or {}).get("Value")
+        if status == "draft":
+            continue
+        if status in ("rejected", "cancelled") and po.get("manager_note"):
+            return po["manager_note"]
+        return None  # a newer order was approved, so older notes are already handled
+    return None
 
 
 def order_quantity(result, choice):
