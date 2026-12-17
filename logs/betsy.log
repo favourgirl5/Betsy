@@ -82,3 +82,47 @@ Invoice LL-2026-001 (PO 90000004, Lowlands Book Distribution): Duplicate: PO alr
 Supplier score records for 2026-12-06: 0 new
 
 === Done. Check the app for drafts and messages. ===
+=== Betsy's daily run for 2026-12-06 ===
+
+--- late_check.py ---
+Late-delivery check for 2026-12-06: 2 late order(s)
+
+PO 90000009 from BookBridge Europe is 1 day(s) late (due 2026-12-05)
+  Funny Story: stock lasts 0.6 days (running out)
+  -> Already alerted, still waiting for the manager.
+
+PO 90000010 from BookBridge Europe is 1 day(s) late (due 2026-12-05)
+  The Housemaid: stock lasts 1.6 days (running out)
+  -> Already alerted, still waiting for the manager.
+
+--- invoice_check.py ---
+Invoice exception check: 0 new rejected invoice(s)
+
+--- draft_po.py ---
+
+--- save_scores.py ---
+Supplier score records for 2026-12-06: 0 new
+
+=== Done. Check the app for drafts and messages. ===
+=== Betsy's daily run for 2026-12-06 ===
+
+--- late_check.py ---
+Late-delivery check for 2026-12-06: 2 late order(s)
+
+PO 90000009 from BookBridge Europe is 1 day(s) late (due 2026-12-05)
+  Funny Story: stock lasts 0.6 days (running out)
+  -> Already alerted, still waiting for the manager.
+
+PO 90000010 from BookBridge Europe is 1 day(s) late (due 2026-12-05)
+  The Housemaid: stock lasts 1.6 days (running out)
+  -> Already alerted, still waiting for the manager.
+
+--- invoice_check.py ---
+Invoice exception check: 0 new rejected invoice(s)
+
+--- draft_po.py ---
+
+--- save_scores.py ---
+Supplier score records for 2026-12-06: 0 new
+
+=== Done. Check the app for drafts and messages. ===
